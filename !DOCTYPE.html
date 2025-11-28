@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CheckMe - Reporte de Tránsito</title>
+    <!-- Carga de Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Configuración de la fuente Inter y estilos base */
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f7f9fb;
+        }
+        /* Estilos para que los elementos se centren y se vean bien en móvil */
+        .app-container {
+            max-width: 420px;
+            min-height: 100vh;
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+        }
+    </style>
+</head>
+<body class="flex justify-center">
+
+    <div id="app" class="app-container w-full bg-white p-4 sm:p-6">
+        <!-- Encabezado -->
+        <header class="mb-6 pb-3 border-b border-gray-100">
+            <h1 class="text-3xl font-extrabold text-blue-800">CheckMe <span class="text-red-500">Tránsito</span></h1>
+            <p class="text-sm text-gray-500">Reporte de Incidentes Ciudadanos en Lima</p>
+            <div id="auth-status" class="mt-2 text-xs text-gray-400 truncate">
+                Cargando autenticación...
+            </div>
+        </header>
+
+        <!-- Formulario de Reporte -->
+        <main class="space-y-6">
+            <h2 class="text-xl font-semibold text-gray-700">Nuevo Reporte</h2>
+
+            <!-- 1. Selección de Tipo de Incidente -->
+            <div class="p-4 bg-white border border-gray-200 rounded-lg shadow-sm">
+                <label for="incidentType" class="block text-sm font-medium text-gray-700 mb-2">1. Tipo de Incidente</label>
+                <select id="incidentType" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500 transition duration-150 ease-in-out">
+                    <option value="" disabled selected>Seleccione el tipo</option>
+                    <option value="Accidente">Accidente de Tránsito</option>
+                    <option value="Mal Estacionado">Auto Mal Estacionado</option>
+                    <option value="Semaforo Malogrado">Semáforo Malogrado</option>
+                    <option value="Otro">Otro</option>
+                </select>
+                <p id="typeError" class="text-red-500 text-xs mt-1 hidden">Por favor, seleccione un tipo de incidente.</p>
+            </div>
+
+            <!-- 2. Ubicación (Simulada) -->
+            <div class="p-4 bg-white border border-gray-200 rounded-lg shadow-sm">
+                <label class="block text-sm font-medium text-gray-700 mb-2">2. Ubicación</label>
+                <button id="getLocationBtn" class="w-full bg-yellow-500 hover:bg-yellow-600 text-white font-bold py-3 px-4 rounded-lg transition duration-300 shadow-md flex items-center justify-center space-x-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                        <path fill-rule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clip-rule="evenodd" />
+                    </svg>
+                    <span>Enviar Ubicación Actual (Simulado)</span>
+                </button>
+                <p id="locationStatus" class="mt-2 text-center text-sm text-gray-500 italic">Esperando coordenadas...</p>
+                <p id="locationError" class="text-red-500 text-xs mt-1 hidden">Debe enviar la ubicación para continuar.</p>
+                
+                <!-- Simulación de Mapa -->
+                <div id="mapSimulation" class="mt-3 w-full h-24 bg-gray-100 rounded-lg border border-gray-300 flex items-center justify-center text-gray-400 text-xs hidden">
+                    <p>
+                        [Simulación de Mapa de Lima]
+                    </p>
+                </div>
+            </div>
+
+            <!-- 3. Foto/Evidencia (Simulada) -->
+            <div class="p-4 bg-white border border-gray-200 rounded-lg shadow-sm">
+                <label for="incidentPhoto" class="block text-sm font-medium text-gray-700 mb-2">3. Tomar/Adjuntar Foto (Prototipo)</label>
+                <input type="file" id="incidentPhoto" accept="image/*" class="w-full text-sm text-gray-500
+                    file:mr-4 file:py-2 file:px-4
+                    file:rounded-full file:border-0
+                    file:text-sm file:font-semibold
+                    file:bg-blue-50 file:text-blue-700
+                    hover:file:bg-blue-100
+                " onchange="updatePhotoStatus(this)">
+                <p id="photoStatus" class="mt-2 text-sm text-gray-500 italic">No se ha adjuntado ninguna foto (mock).</p>
+            </div>
+
+            <!-- 4. Confirmar y Enviar -->
+            <button id="submitBtn" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-lg py-3 rounded-lg shadow-xl transition duration-300 ease-in-out transform hover:scale-[1.01] focus:outline-none focus:ring-4 focus:ring-blue-300" onclick="submitReport()">
+                <span id="submitText">CONFIRMAR Y ENVIAR REPORTE</span>
+                <span id="loadingSpinner" class="hidden animate-spin h-5 w-5 border-4 border-white border-t-transparent rounded-full mr-2"></span>
+            </button>
+        </main>
+
+        <!-- Sección de Reportes Recientes -->
+        <section class="mt-10 pt-6 border-t border-gray-200">
+            <h2 class="text-xl font-semibold text-gray-700 mb-4">Reportes Recientes (Tiempo Real)</h2>
+            <div id="reportsList" class="space-y-3">
+                <p class="text-sm text-gray-500 italic" id="initialLoadMsg">Cargando reportes...</p>
+            </div>
+        </section>
+
+        <!-- Modal de Mensaje (Reemplaza a alert()) -->
+        <div id="customModal" class="fixed inset-0 bg-gray-600 bg-opacity-75 z-50 hidden flex items-center justify-center transition-opacity duration-300">
+            <div class="bg-white p-6 rounded-xl shadow-2xl w-11/12 max-w-sm transform scale-100 transition-transform duration-300">
+                <h3 id="modalTitle" class="text-xl font-bold mb-3 text-gray-800"></h3>
+                <p id="modalMessage" class="text-gray-600 mb-4"></p>
+                <button onclick="hideModal()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 rounded-lg transition duration-300">Aceptar</button>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Script de Firebase y Lógica de la App -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged, setLogLevel } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, onSnapshot, query, where, limit, Timestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        
+        // ----------------------------------------------------------------------
+        // 1. CONFIGURACIÓN Y AUTENTICACIÓN DE FIREBASE
+        // ----------------------------------------------------------------------
+
+        // Global variables provided by the environment
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'checkme-default-app';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : { /* Mock Config */ };
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+        let app, db, auth;
+        let userId = null;
+        let isAuthReady = false;
+
+        // Estado local de la aplicación
+        const state = {
+            incidentType: '',
+            location: null,
+            photoUrl: 'N/A (Simulado)', // Mock URL or filename
+            isSubmitting: false,
+        };
+
+        // Referencias del DOM
+        const authStatusEl = document.getElementById('auth-status');
+        const locationStatusEl = document.getElementById('locationStatus');
+        const mapSimulationEl = document.getElementById('mapSimulation');
+        const reportsListEl = document.getElementById('reportsList');
+        const typeErrorEl = document.getElementById('typeError');
+        const locationErrorEl = document.getElementById('locationError');
+        const submitBtn = document.getElementById('submitBtn');
+        const submitText = document.getElementById('submitText');
+        const loadingSpinner = document.getElementById('loadingSpinner');
+        const initialLoadMsg = document.getElementById('initialLoadMsg');
+        
+        // Función para mostrar el modal personalizado
+        window.showModal = (title, message) => {
+            document.getElementById('modalTitle').textContent = title;
+            document.getElementById('modalMessage').textContent = message;
+            document.getElementById('customModal').classList.remove('hidden');
+        };
+
+        window.hideModal = () => {
+            document.getElementById('customModal').classList.add('hidden');
+        };
+
+        async function initializeFirebase() {
+            try {
+                // Habilitar logs de depuración para Firestore
+                setLogLevel('Debug');
+                
+                app = initializeApp(firebaseConfig);
+                db = getFirestore(app);
+                auth = getAuth(app);
+
+                // Autenticación
+                onAuthStateChanged(auth, async (user) => {
+                    if (user) {
+                        userId = user.uid;
+                        authStatusEl.innerHTML = `<span class="font-medium text-gray-700">Usuario ID:</span> ${userId}`;
+                        isAuthReady = true;
+                        console.log("Firebase Auth listo. User ID:", userId);
+                        // Una vez autenticado, iniciar la escucha de reportes
+                        setupReportsListener(); 
+                    } else {
+                        // Si no hay usuario, intentar firmar con token o anónimamente
+                        try {
+                            if (initialAuthToken) {
+                                await signInWithCustomToken(auth, initialAuthToken);
+                            } else {
+                                await signInAnonymously(auth);
+                            }
+                        } catch (error) {
+                            console.error("Error al autenticar:", error);
+                            authStatusEl.textContent = `Error de autenticación. Usando ID aleatorio.`;
+                            userId = crypto.randomUUID(); // Fallback ID
+                            isAuthReady = true;
+                            setupReportsListener(); // Intentar escuchar con fallback ID
+                        }
+                    }
+                });
+
+            } catch (error) {
+                console.error("Error al inicializar Firebase:", error);
+                authStatusEl.textContent = "Error de inicialización de Firebase.";
+                isAuthReady = true; // Forzar ready state para que la app se muestre
+            }
+        }
+        
+        // ----------------------------------------------------------------------
+        // 2. LÓGICA DE LA APLICACIÓN
+        // ----------------------------------------------------------------------
+
+        // Simula la obtención de coordenadas en Lima
+        document.getElementById('getLocationBtn').addEventListener('click', () => {
+            state.location = {
+                latitude: -12.0464 + (Math.random() * 0.02 - 0.01), // Latitud de Lima + pequeño offset
+                longitude: -77.0428 + (Math.random() * 0.02 - 0.01), // Longitud de Lima + pequeño offset
+                mocked: true
+            };
+            
+            locationStatusEl.classList.remove('text-gray-500', 'italic');
+            locationStatusEl.classList.add('text-green-600', 'font-semibold');
+            locationStatusEl.textContent = `Ubicación enviada: Lat ${state.location.latitude.toFixed(5)}, Lon ${state.location.longitude.toFixed(5)}`;
+            
+            mapSimulationEl.textContent = `📍 Lat: ${state.location.latitude.toFixed(4)}, Lon: ${state.location.longitude.toFixed(4)} (Lima)`;
+            mapSimulationEl.classList.remove('hidden');
+            locationErrorEl.classList.add('hidden');
+        });
+
+        // Actualiza el estado de la foto (simulando)
+        window.updatePhotoStatus = (input) => {
+            const photoStatusEl = document.getElementById('photoStatus');
+            if (input.files.length > 0) {
+                state.photoUrl = `Archivo adjunto: ${input.files[0].name}`;
+                photoStatusEl.textContent = state.photoUrl;
+            } else {
+                state.photoUrl = 'N/A (Simulado)';
+                photoStatusEl.textContent = 'No se ha adjuntado ninguna foto (mock).';
+            }
+        };
+
+        // Función principal para enviar el reporte a Firestore
+        window.submitReport = async () => {
+            if (!isAuthReady || state.isSubmitting) return;
+
+            // 1. Recoger y validar datos
+            state.incidentType = document.getElementById('incidentType').value;
+            
+            let isValid = true;
+            typeErrorEl.classList.add('hidden');
+            locationErrorEl.classList.add('hidden');
+
+            if (!state.incidentType) {
+                typeErrorEl.classList.remove('hidden');
+                isValid = false;
+            }
+            if (!state.location) {
+                locationErrorEl.classList.remove('hidden');
+                isValid = false;
+            }
+
+            if (!isValid) {
+                showModal("Error de Validación", "Por favor, complete todos los campos obligatorios (Tipo de Incidente y Ubicación).");
+                return;
+            }
+
+            // 2. Habilitar estado de carga
+            state.isSubmitting = true;
+            submitBtn.disabled = true;
+            submitBtn.classList.add('opacity-50');
+            submitText.textContent = "Enviando...";
+            loadingSpinner.classList.remove('hidden');
+            
+            try {
+                // 3. Crear el objeto de reporte
+                const reportData = {
+                    type: state.incidentType,
+                    location: state.location,
+                    photo: state.photoUrl,
+                    reporterId: userId,
+                    timestamp: Timestamp.now(),
+                    status: 'Reportado' // Estado inicial
+                };
+
+                // 4. Determinar la ruta de la colección pública
+                const reportCollectionPath = `artifacts/${appId}/public/data/traffic_reports`;
+                
+                // 5. Enviar a Firestore (con reintento por si falla la primera vez)
+                let success = false;
+                for (let i = 0; i < 3; i++) { // Intento 3 veces
+                    try {
+                        const docRef = await addDoc(collection(db, reportCollectionPath), reportData);
+                        console.log("Reporte enviado con ID:", docRef.id);
+                        success = true;
+                        break; // Salir del bucle si es exitoso
+                    } catch (e) {
+                        console.error(`Intento ${i + 1} fallido al guardar:`, e);
+                        if (i < 2) await new Promise(resolve => setTimeout(resolve, Math.pow(2, i) * 1000)); // Espera exponencial
+                    }
+                }
+
+                if (!success) {
+                    throw new Error("Fallo la conexión a la base de datos después de varios intentos.");
+                }
+
+
+                // 6. Éxito: Mostrar confirmación y resetear formulario
+                showModal("¡Reporte Enviado!", `Gracias por tu reporte. El incidente de tipo "${state.incidentType}" ha sido enviado con éxito.`);
+                resetForm();
+
+            } catch (error) {
+                console.error("Error al enviar el reporte:", error);
+                showModal("Error Crítico", `No se pudo enviar el reporte. Inténtelo de nuevo. Detalle: ${error.message}`);
+            } finally {
+                // 7. Deshabilitar estado de carga
+                state.isSubmitting = false;
+                submitBtn.disabled = false;
+                submitBtn.classList.remove('opacity-50');
+                submitText.textContent = "CONFIRMAR Y ENVIAR REPORTE";
+                loadingSpinner.classList.add('hidden');
+            }
+        };
+
+        // Función para limpiar el formulario después del envío
+        function resetForm() {
+            document.getElementById('incidentType').value = '';
+            document.getElementById('incidentPhoto').value = null; // Limpiar el input file
+            document.getElementById('photoStatus').textContent = 'No se ha adjuntado ninguna foto (mock).';
+            state.location = null;
+            locationStatusEl.classList.remove('text-green-600', 'font-semibold');
+            locationStatusEl.classList.add('text-gray-500', 'italic');
+            locationStatusEl.textContent = 'Esperando coordenadas...';
+            mapSimulationEl.classList.add('hidden');
+        }
+
+        // ----------------------------------------------------------------------
+        // 3. VISUALIZACIÓN EN TIEMPO REAL (onSnapshot)
+        // ----------------------------------------------------------------------
+        
+        function setupReportsListener() {
+            if (!db || !isAuthReady) return; // Asegurar que Firebase esté inicializado y autenticado
+
+            const reportCollectionPath = `artifacts/${appId}/public/data/traffic_reports`;
+            const reportsRef = collection(db, reportCollectionPath);
+            
+            // Query: obtener solo los últimos 10 reportes (para mantenerlo ligero)
+            // No usamos orderBy para evitar errores de índice, ordenamos en JS
+            const q = query(reportsRef);
+
+            // Escuchador en tiempo real
+            onSnapshot(q, (snapshot) => {
+                initialLoadMsg.classList.add('hidden');
+                let reports = [];
+                snapshot.forEach(doc => {
+                    const data = doc.data();
+                    reports.push({ id: doc.id, ...data });
+                });
+                
+                // Ordenar por fecha (más reciente primero) en el cliente
+                reports.sort((a, b) => (b.timestamp?.toMillis() || 0) - (a.timestamp?.toMillis() || 0));
+
+                renderReports(reports);
+            }, (error) => {
+                console.error("Error al escuchar reportes en tiempo real:", error);
+                reportsListEl.innerHTML = '<p class="text-red-500 text-sm">Error al cargar reportes. Revise la consola.</p>';
+            });
+        }
+
+        function renderReports(reports) {
+            if (reports.length === 0) {
+                reportsListEl.innerHTML = '<p class="text-sm text-gray-500 italic">No hay reportes enviados todavía.</p>';
+                return;
+            }
+
+            reportsListEl.innerHTML = reports.map(report => {
+                const date = report.timestamp ? new Date(report.timestamp.seconds * 1000).toLocaleString('es-PE', {
+                    hour: '2-digit', minute: '2-digit', day: '2-digit', month: 'short'
+                }) : 'Fecha Desconocida';
+                
+                const locationText = report.location ? 
+                    `Lat: ${report.location.latitude.toFixed(4)}, Lon: ${report.location.longitude.toFixed(4)}` : 
+                    'Ubicación no registrada';
+
+                let color = 'bg-red-500';
+                if (report.type === 'Mal Estacionado') color = 'bg-yellow-500';
+                if (report.type === 'Semaforo Malogrado') color = 'bg-orange-500';
+
+                return `
+                    <div class="p-3 bg-white border border-gray-100 rounded-xl shadow-sm hover:shadow-md transition duration-200 ease-in-out">
+                        <div class="flex justify-between items-start mb-2">
+                            <span class="text-sm font-bold text-white px-2 py-0.5 rounded-full ${color}">
+                                ${report.type}
+                            </span>
+                            <span class="text-xs text-gray-400">${date}</span>
+                        </div>
+                        <p class="text-sm text-gray-600 mb-1 truncate">
+                            <span class="font-medium text-gray-500">Ubicación:</span> ${locationText}
+                        </p>
+                        <p class="text-xs text-gray-400">
+                            Reportado por: <span class="truncate">${report.reporterId}</span>
+                        </p>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // ----------------------------------------------------------------------
+        // 4. INICIO DE LA APLICACIÓN
+        // ----------------------------------------------------------------------
+        window.onload = initializeFirebase;
+    </script>
+</body>
+</html>
